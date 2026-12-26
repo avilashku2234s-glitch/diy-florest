@@ -1,0 +1,154 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-ivory: #FAF7F0;
+  --color-cream: #F3EDE3;
+  --color-sage: #A3B18A;
+  --color-forest: #344E41;
+  --color-forest-dark: #283D33;
+  --color-rose: #D8A7A7;
+  --color-terracotta: #C77D60;
+  --color-charcoal: #252525;
+  --color-muted: #5F5A52;
+  --color-border-soft: #E5DDD0;
+
+  --font-sans: var(--font-plus-jakarta), "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  --font-serif: var(--font-cormorant), "Cormorant Garamond", Georgia, "Times New Roman", serif;
+}
+
+:root {
+  --bg-ivory: #FAF7F0;
+  --bg-cream: #F3EDE3;
+  --accent-sage: #A3B18A;
+  --accent-forest: #344E41;
+  --accent-rose: #D8A7A7;
+  --accent-terracotta: #C77D60;
+  --ink-charcoal: #252525;
+  --ink-muted: #5F5A52;
+  --line-soft: #E5DDD0;
+}
+
+html {
+  scroll-behavior: smooth;
+  background-color: var(--bg-ivory);
+  color: var(--ink-charcoal);
+}
+
+body {
+  background-color: var(--bg-ivory);
+  color: var(--ink-charcoal);
+  font-family: var(--font-sans);
+  overflow-x: clip;
+  -webkit-font-smoothing: antialiased;
+}
+
+h1, h2, h3, h4, .font-serif {
+  font-family: var(--font-serif);
+}
+
+/* Tactile focus visibility for keyboard accessibility */
+:focus-visible {
+  outline: 2px solid var(--accent-forest);
+  outline-offset: 2px;
+}
+
+/* Subtle luxury image hover zoom */
+.img-hover-zoom {
+  transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.group:hover .img-hover-zoom {
+  transform: scale(1.045);
+}
+
+/* Form validation only after interaction (Modern Web Guidance) */
+input:user-invalid,
+textarea:user-invalid,
+select:user-invalid {
+  border-color: #B44336;
+  background-color: #FDF3F1;
+}
+
+input:user-valid:not(:placeholder-shown) {
+  border-color: #5C7C66;
+}
+
+/* Responsive accessible table wrapper */
+.table-wrapper {
+  overflow: auto;
+  max-inline-size: 100%;
+  container-type: inline-size;
+  border-radius: 0.75rem;
+  border: 1px solid var(--line-soft);
+  background: #FFFFFF;
+}
+
+.table-wrapper table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.table-wrapper thead {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  background: var(--bg-cream);
+}
+
+/* Native dialog styling */
+dialog.florest-dialog {
+  border: 1px solid var(--line-soft);
+  border-radius: 1rem;
+  background: var(--bg-ivory);
+  color: var(--ink-charcoal);
+  padding: 0;
+  max-width: min(92vw, 52rem);
+  width: 100%;
+  box-shadow: 0 24px 60px -16px rgba(37, 37, 37, 0.22);
+  margin: auto;
+}
+
+dialog.florest-dialog::backdrop {
+  background: rgba(37, 37, 37, 0.42);
+  backdrop-filter: blur(3px);
+}
+
+/* Subtle fade-up reveal */
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-fade-up {
+  animation: fadeUp 0.55s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-up,
+  .img-hover-zoom {
+    animation: none !important;
+    transition: none !important;
+  }
+  html {
+    scroll-behavior: auto;
+  }
+}
+
+/* Accessible visually hidden helper */
+.visually-hidden:where(:not(:focus-within, :active)) {
+  position: absolute !important;
+  clip-path: inset(50%) !important;
+  overflow: hidden !important;
+  width: 1px !important;
+  height: 1px !important;
+  margin: -1px !important;
+  padding: 0 !important;
+  border: 0 !important;
+  white-space: nowrap !important;
+}
