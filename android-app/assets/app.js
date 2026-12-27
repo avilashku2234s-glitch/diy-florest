@@ -101,6 +101,11 @@
         if (!parsed.users.some(function (u) { return u.email.toLowerCase() === seedAdmin.email.toLowerCase(); })) {
           parsed.users.unshift(JSON.parse(JSON.stringify(seedAdmin)));
         }
+        parsed.users.forEach(function (u) {
+          if (typeof u.recovery_pin_hash !== "string") u.recovery_pin_hash = "";
+          if (typeof u.pending_reset_hash !== "string") u.pending_reset_hash = "";
+          if (u.reset_requested_at === undefined) u.reset_requested_at = null;
+        });
         return parsed;
       }
     } catch (e) {}
@@ -123,7 +128,8 @@
 
   var ui = {
     loginRole: "admin", // "admin" | "customer"
-    customerAuthMode: "login", // "login" | "request"
+    adminAuthMode: "login", // "login" | "forgot"
+    customerAuthMode: "login", // "login" | "request" | "forgot"
     loginError: "",
     loginOk: "",
     tab: "home", // customer: home, shop, cart, orders, refer | admin: overview, orders, users, commissions, products, settings
@@ -243,20 +249,44 @@
         (ui.loginOk ? '<div class="card" style="background:var(--ok-bg);border-color:var(--sage);color:var(--forest);font-size:12px;padding:10px 12px;">' + esc(ui.loginOk) + '</div>' : '') +
 
         (isAdmin ? (
-          '<form onsubmit="return DF.doLogin(event, \'admin\')">' +
-            '<div class="field"><label for="adm-email">Admin Email</label><input id="adm-email" class="input" type="email" required value="avilashku2234s@gmail.com" autocomplete="username" /></div>' +
-            '<div class="field"><label for="adm-pass">Password</label><input id="adm-pass" class="input" type="password" required placeholder="Enter admin password" autocomplete="current-password" /></div>' +
-            '<button type="submit" class="btn btn-primary btn-block" style="margin-top:4px;">Open Admin Panel →</button>' +
-          '</form>'
+          ui.adminAuthMode === "login" ? (
+            '<form onsubmit="return DF.doLogin(event, \'admin\')">' +
+              '<div class="field"><label for="adm-email">Admin Email</label><input id="adm-email" class="input" type="email" required value="avilashku2234s@gmail.com" autocomplete="username" /></div>' +
+              '<div class="field"><label for="adm-pass">Password</label><input id="adm-pass" class="input" type="password" required placeholder="Enter admin password" autocomplete="current-password" /></div>' +
+              '<button type="submit" class="btn btn-primary btn-block" style="margin-top:4px;">Open Admin Panel →</button>' +
+              '<button type="button" class="btn btn-block" style="background:transparent;color:var(--forest);font-size:12px;margin-top:6px;" onclick="DF.setAdmMode(\'forgot\')">Forgot Password?</button>' +
+            '</form>'
+          ) : (
+            '<form onsubmit="return DF.resetAdminWithPin(event)">' +
+              '<p class="muted" style="margin:0 0 10px;font-size:12px;">Reset your offline Admin password using the <strong>Recovery PIN</strong> you set under <strong>Admin → Shop → Security</strong>.</p>' +
+              '<div class="field"><label for="ar-email">Admin Email *</label><input id="ar-email" class="input" type="email" required value="avilashku2234s@gmail.com" /></div>' +
+              '<div class="field"><label for="ar-pin">Recovery PIN (4–8 digits) *</label><input id="ar-pin" class="input" type="password" inputmode="numeric" pattern="[0-9]{4,8}" required placeholder="Enter Recovery PIN" /></div>' +
+              '<div class="field"><label for="ar-new">New Password (8+ chars) *</label><input id="ar-new" class="input" type="password" minlength="8" required placeholder="Create new password" /></div>' +
+              '<div class="field"><label for="ar-conf">Confirm New Password *</label><input id="ar-conf" class="input" type="password" minlength="8" required placeholder="Re-enter new password" /></div>' +
+              '<button type="submit" class="btn btn-primary btn-block" style="margin-bottom:8px;">Reset Admin Password</button>' +
+              '<button type="button" class="btn btn-secondary btn-block" onclick="DF.setAdmMode(\'login\')">← Back to Admin Login</button>' +
+            '</form>'
+          )
         ) : ui.customerAuthMode === "login" ? (
           '<form onsubmit="return DF.doLogin(event, \'customer\')">' +
             '<div class="field"><label for="cus-email">Customer Email</label><input id="cus-email" class="input" type="email" required placeholder="your@email.com" autocomplete="username" /></div>' +
             '<div class="field"><label for="cus-pass">Password</label><input id="cus-pass" class="input" type="password" required placeholder="Enter your password" autocomplete="current-password" /></div>' +
             '<button type="submit" class="btn btn-primary btn-block" style="margin-top:4px;">Open Customer Page →</button>' +
+            '<button type="button" class="btn btn-block" style="background:transparent;color:var(--forest);font-size:12px;margin-top:4px;" onclick="DF.setCusMode(\'forgot\')">Forgot Password?</button>' +
           '</form>' +
           '<div class="divider"></div>' +
           '<button type="button" class="btn btn-secondary btn-block" onclick="DF.guestShop()" style="margin-bottom:8px;">Browse Shop &amp; Reserve Pickup as Guest</button>' +
           '<button type="button" class="btn btn-block" style="background:transparent;color:var(--forest);font-size:12px;" onclick="DF.setCusMode(\'request\')">New Customer? Request Account (Admin Approval)</button>'
+        ) : ui.customerAuthMode === "forgot" ? (
+          '<form onsubmit="return DF.requestPasswordReset(event)">' +
+            '<p class="muted" style="margin:0 0 10px;font-size:12px;">Enter your registered email, mobile number &amp; new password. Admin will verify and approve your reset request.</p>' +
+            '<div class="field"><label for="fp-email">Registered Email *</label><input id="fp-email" class="input" type="email" required placeholder="your@email.com" /></div>' +
+            '<div class="field"><label for="fp-phone">Registered 10-Digit Mobile *</label><input id="fp-phone" class="input" type="tel" required pattern="[6-9][0-9]{9}" placeholder="9876543210" /></div>' +
+            '<div class="field"><label for="fp-new">New Password (8+ chars) *</label><input id="fp-new" class="input" type="password" minlength="8" required placeholder="New password" /></div>' +
+            '<div class="field"><label for="fp-conf">Confirm New Password *</label><input id="fp-conf" class="input" type="password" minlength="8" required placeholder="Confirm new password" /></div>' +
+            '<button type="submit" class="btn btn-primary btn-block" style="margin-bottom:8px;">Send Reset Request to Admin</button>' +
+            '<button type="button" class="btn btn-secondary btn-block" onclick="DF.setCusMode(\'login\')">← Back to Customer Login</button>' +
+          '</form>'
         ) : (
           '<form onsubmit="return DF.requestAccount(event)">' +
             '<p class="muted" style="margin:0 0 10px;">Only the DIY Florest Admin can approve or create accounts. Submit your request below:</p>' +
@@ -537,7 +567,12 @@
       (myComms.length ? myComms.map(function (c) {
         var lbl = c.status === "paid" ? (c.settlement_type === "order_credit" ? "Used on Order" : "Cash Collected") : c.status === "approved" ? "Available" : c.status;
         return '<div class="card row"><div><strong>' + esc(c.order_number) + '</strong><div class="muted">' + esc(c.product_name) + ' · ' + fmtDate(c.created_at) + '</div></div><div style="text-align:right;"><strong style="color:var(--forest);">' + inr(c.commission_amount) + '</strong><br/><span class="pill ' + (c.status === "approved" ? "pill-ok" : "pill-neutral") + '">' + esc(lbl) + '</span></div></div>';
-      }).join("") : '<div class="card muted">No commissions yet. Share your code with friends!</div>');
+      }).join("") : '<div class="card muted">No commissions yet. Share your code with friends!</div>') +
+      '<div class="card" style="margin-top:14px;">' +
+        '<h3 class="serif" style="font-size:20px;margin-bottom:6px;">Account &amp; Password</h3>' +
+        '<p class="muted" style="margin:0 0 10px;">Logged in as <strong>' + esc(user.email) + '</strong></p>' +
+        '<button type="button" class="btn btn-secondary btn-block btn-sm" onclick="DF.openChangePassword()">🔑 Change My Password</button>' +
+      '</div>';
   }
 
   // ==================== ADMIN SHELL ====================
@@ -550,7 +585,7 @@
     else if (ui.tab === "products") body = renderAdmProducts();
     else if (ui.tab === "settings") body = renderAdmSettings();
 
-    var pendingCount = db.users.filter(function (u) { return u.approval_status === "pending"; }).length;
+    var pendingCount = db.users.filter(function (u) { return u.approval_status === "pending" || !!u.pending_reset_hash; }).length;
 
     return '<header class="topbar">' +
       '<div><div class="topbar-title">DIY Florest Admin</div><div class="topbar-sub">Owner Control Panel</div></div>' +
@@ -573,21 +608,28 @@
     var pendingOrd = db.orders.filter(function (o) { return o.status === "reserved" || o.status === "ready_for_pickup"; });
     var rev = round2(completed.reduce(function (s, o) { return s + Number(o.total || 0); }, 0));
     var dueComm = round2(db.commissions.filter(function (c) { return c.status === "approved"; }).reduce(function (s, c) { return s + Number(c.commission_amount); }, 0));
-    var pendingUsers = db.users.filter(function (u) { return u.approval_status === "pending"; }).length;
+    var pendingUsers = db.users.filter(function (u) { return u.approval_status === "pending" || !!u.pending_reset_hash; }).length;
+    var me = getUser();
 
-    return '<div class="kpi-grid">' +
+    return (me && !me.recovery_pin_hash ? (
+        '<div class="card" style="background:#FFF8E7;border-color:#E7CFA0;font-size:12px;">' +
+          '<strong>Security Tip:</strong> Set a <strong>Recovery PIN</strong> inside <strong>Shop → Security</strong> so you can use <em>Forgot Password</em> anytime.' +
+          ' <button type="button" style="background:none;border:0;color:var(--forest);font-weight:700;padding:0;text-decoration:underline;" onclick="DF.setTab(\'settings\')">Set Now →</button>' +
+        '</div>'
+      ) : '') +
+      '<div class="kpi-grid">' +
         '<div class="kpi"><div class="kpi-label">Pickup Revenue</div><div class="kpi-val">' + inr(rev) + '</div></div>' +
         '<div class="kpi"><div class="kpi-label">Pending Orders</div><div class="kpi-val">' + pendingOrd.length + '</div></div>' +
         '<div class="kpi"><div class="kpi-label">Completed Sales</div><div class="kpi-val">' + completed.length + '</div></div>' +
         '<div class="kpi kpi-ok"><div class="kpi-label">Commission Due</div><div class="kpi-val">' + inr(dueComm) + '</div></div>' +
         '<div class="kpi"><div class="kpi-label">Total Users</div><div class="kpi-val">' + db.users.length + '</div></div>' +
-        '<div class="kpi"><div class="kpi-label">Pending IDs</div><div class="kpi-val">' + pendingUsers + '</div></div>' +
+        '<div class="kpi"><div class="kpi-label">Pending Requests</div><div class="kpi-val">' + pendingUsers + '</div></div>' +
       '</div>' +
       '<div class="card">' +
         '<h3 class="serif" style="font-size:21px;margin-bottom:8px;">Quick Admin Actions</h3>' +
         '<div class="row-wrap">' +
           '<button type="button" class="btn btn-primary btn-sm" onclick="DF.setTab(\'orders\')">Pickup Queue (' + pendingOrd.length + ')</button>' +
-          '<button type="button" class="btn btn-secondary btn-sm" onclick="DF.setTab(\'users\')">Create / Approve Users</button>' +
+          '<button type="button" class="btn btn-secondary btn-sm" onclick="DF.setTab(\'users\')">Create / Manage Users</button>' +
           '<button type="button" class="btn btn-secondary btn-sm" onclick="DF.setTab(\'products\')">Manage Products</button>' +
           '<button type="button" class="btn btn-secondary btn-sm" onclick="DF.setTab(\'commissions\')">Mark Collected</button>' +
         '</div>' +
@@ -636,17 +678,23 @@
       '<h3 class="serif" style="font-size:21px;margin:14px 0 8px;">All Accounts &amp; Approvals</h3>' +
       db.users.map(function (u) {
         var b = userBalances(u.id);
+        var isAdminUser = u.role === "admin";
         return '<div class="card">' +
-          '<div class="row"><div><strong class="serif" style="font-size:18px;">' + esc(u.name) + '</strong> <span class="pill pill-neutral">' + esc(u.role) + '</span> <span class="pill ' + (u.approval_status === "approved" ? "pill-ok" : u.approval_status === "pending" ? "pill-warn" : "pill-bad") + '">' + esc(u.approval_status) + '</span>' + (u.cash_requested ? ' <span class="pill pill-rose">Cash Req</span>' : '') + '</div></div>' +
+          '<div class="row"><div><strong class="serif" style="font-size:18px;">' + esc(u.name) + '</strong> <span class="pill pill-neutral">' + esc(u.role) + '</span> <span class="pill ' + (u.approval_status === "approved" ? "pill-ok" : u.approval_status === "pending" ? "pill-warn" : "pill-bad") + '">' + esc(u.approval_status) + '</span>' + (u.cash_requested ? ' <span class="pill pill-rose">Cash Req</span>' : '') + (u.pending_reset_hash ? ' <span class="pill pill-warn">Reset Req</span>' : '') + (isAdminUser ? ' <span class="pill pill-ok">Protected</span>' : '') + '</div></div>' +
           '<div class="muted" style="margin:4px 0 8px;">' + esc(u.email) + ' · ' + esc(u.phone || "No ph") + ' · Code: <strong>' + esc(u.referral_code) + '</strong><br/>Pending: ' + inr(b.pending) + ' · <strong style="color:var(--forest);">Available: ' + inr(b.available) + '</strong> · Collected: ' + inr(b.collected) + '</div>' +
           '<div class="row-wrap">' +
+            (u.pending_reset_hash
+              ? '<button type="button" class="btn btn-primary btn-sm" onclick="DF.approvePasswordReset(\'' + esc(u.id) + '\')">✓ Approve PW Reset</button><button type="button" class="btn btn-danger btn-sm" onclick="DF.rejectPasswordReset(\'' + esc(u.id) + '\')">Reject Reset</button>'
+              : '') +
             (u.approval_status === "pending"
               ? '<button type="button" class="btn btn-primary btn-sm" onclick="DF.approveUser(\'' + esc(u.id) + '\',\'approved\')">Approve</button><button type="button" class="btn btn-danger btn-sm" onclick="DF.approveUser(\'' + esc(u.id) + '\',\'rejected\')">Reject</button>'
               : u.email !== "avilashku2234s@gmail.com"
               ? '<button type="button" class="btn btn-secondary btn-sm" onclick="DF.toggleUser(\'' + esc(u.id) + '\')">' + (u.is_active ? "Disable" : "Enable") + '</button>'
               : '') +
             '<button type="button" class="btn btn-secondary btn-sm" onclick="DF.editUserRate(\'' + esc(u.id) + '\')">Set Comm. Rate</button>' +
+            (!isAdminUser ? '<button type="button" class="btn btn-secondary btn-sm" onclick="DF.openAdminResetUserPw(\'' + esc(u.id) + '\')">Reset PW</button>' : '') +
             (b.available > 0 ? '<button type="button" class="btn btn-primary btn-sm" onclick="DF.markCollected(\'' + esc(u.id) + '\')">Mark Collected → ₹0</button>' : '') +
+            (!isAdminUser ? '<button type="button" class="btn btn-danger btn-sm" onclick="DF.confirmDeleteUser(\'' + esc(u.id) + '\')">🗑 Delete</button>' : '') +
           '</div>' +
         '</div>';
       }).join("");
@@ -692,6 +740,7 @@
 
   function renderAdmSettings() {
     var s = db.settings;
+    var me = getUser();
     return '<form onsubmit="return DF.saveSettings(event)" class="card">' +
         '<h2 class="serif" style="font-size:24px;margin-bottom:10px;">Shop Location &amp; Settings</h2>' +
         '<div class="field"><label>Shop Name</label><input id="st-sname" class="input" value="' + esc(s.shop_name) + '" /></div>' +
@@ -704,6 +753,17 @@
         '<div class="field"><label>GSTIN (Optional)</label><input id="st-gst" class="input" value="' + esc(s.gstin) + '" /></div>' +
         '<button type="submit" class="btn btn-primary btn-block">Save Shop Settings</button>' +
       '</form>' +
+      '<div class="card">' +
+        '<div class="row" style="margin-bottom:8px;"><h3 class="serif" style="font-size:21px;">Security &amp; Password</h3>' +
+          '<span class="pill ' + (me && me.recovery_pin_hash ? "pill-ok" : "pill-warn") + '">' + (me && me.recovery_pin_hash ? "PIN Set ✓" : "No Recovery PIN") + '</span></div>' +
+        '<button type="button" class="btn btn-secondary btn-block btn-sm" style="margin-bottom:10px;" onclick="DF.openChangePassword()">🔑 Change My Admin Password</button>' +
+        '<form onsubmit="return DF.saveRecoveryPin(event)">' +
+          '<p class="muted" style="margin:0 0 8px;font-size:11px;">Set a 4–8 digit <strong>Recovery PIN</strong> so you can reset your Admin password offline from <em>Forgot Password?</em>.</p>' +
+          '<div class="field"><label>Current Admin Password *</label><input id="pin-cur-pw" class="input" type="password" required placeholder="Verify current password" /></div>' +
+          '<div class="field"><label>' + (me && me.recovery_pin_hash ? "New" : "Set") + ' Recovery PIN (4–8 digits) *</label><input id="pin-new" class="input" type="password" inputmode="numeric" pattern="[0-9]{4,8}" required placeholder="e.g. 4829" /></div>' +
+          '<button type="submit" class="btn btn-primary btn-block btn-sm">Save Recovery PIN</button>' +
+        '</form>' +
+      '</div>' +
       '<button type="button" class="btn btn-secondary btn-block" onclick="DF.setTab(\'products\')">Manage Products Catalog</button>';
   }
 
@@ -718,7 +778,8 @@
   // ==================== ACTIONS ====================
   window.DF = {
     closeModal: closeModal,
-    setLoginRole: function (r) { ui.loginRole = r; ui.loginError = ""; ui.loginOk = ""; render(); },
+    setLoginRole: function (r) { ui.loginRole = r; ui.adminAuthMode = "login"; ui.customerAuthMode = "login"; ui.loginError = ""; ui.loginOk = ""; render(); },
+    setAdmMode: function (m) { ui.adminAuthMode = m; ui.loginError = ""; ui.loginOk = ""; render(); },
     setCusMode: function (m) { ui.customerAuthMode = m; ui.loginError = ""; ui.loginOk = ""; render(); },
     setTab: function (t) { ui.tab = t; window.scrollTo(0, 0); render(); },
     setSearch: function (v) {
@@ -765,6 +826,101 @@
       return false;
     },
 
+    resetAdminWithPin: function (e) {
+      e.preventDefault();
+      var email = document.getElementById("ar-email").value.trim().toLowerCase();
+      var pin = document.getElementById("ar-pin").value.trim();
+      var nw = document.getElementById("ar-new").value;
+      var cf = document.getElementById("ar-conf").value;
+      var u = db.users.find(function (x) { return x.email.toLowerCase() === email && x.role === "admin"; });
+      if (!u || !u.is_active) { ui.loginError = "Admin account not found or disabled."; render(); return false; }
+      if (!u.recovery_pin_hash) {
+        ui.loginError = "No Recovery PIN set yet for this Admin. Log in and set a Recovery PIN inside Shop → Security.";
+        render(); return false;
+      }
+      if (u.recovery_pin_hash !== hashPw("PIN:" + pin)) {
+        ui.loginError = "Incorrect Recovery PIN."; render(); return false;
+      }
+      if (nw.length < 8) { ui.loginError = "New password must be at least 8 characters."; render(); return false; }
+      if (nw !== cf) { ui.loginError = "New password and Confirm password do not match."; render(); return false; }
+      u.password_hash = hashPw(nw);
+      saveDB(db);
+      ui.loginError = "";
+      ui.loginOk = "Admin password reset successfully! Log in with your new password.";
+      ui.adminAuthMode = "login";
+      render();
+      return false;
+    },
+
+    requestPasswordReset: function (e) {
+      e.preventDefault();
+      var email = document.getElementById("fp-email").value.trim().toLowerCase();
+      var phone = document.getElementById("fp-phone").value.trim();
+      var nw = document.getElementById("fp-new").value;
+      var cf = document.getElementById("fp-conf").value;
+      var u = db.users.find(function (x) { return x.email.toLowerCase() === email && x.role === "customer"; });
+      if (!u) { ui.loginError = "Customer account not found with that email."; render(); return false; }
+      if (u.phone && u.phone.replace(/\D/g, "").slice(-10) !== phone.replace(/\D/g, "").slice(-10)) {
+        ui.loginError = "Registered mobile number does not match this account."; render(); return false;
+      }
+      if (nw.length < 8) { ui.loginError = "New password must be at least 8 characters."; render(); return false; }
+      if (nw !== cf) { ui.loginError = "New password and Confirm password do not match."; render(); return false; }
+      u.pending_reset_hash = hashPw(nw);
+      u.reset_requested_at = new Date().toISOString();
+      saveDB(db);
+      ui.loginError = "";
+      ui.loginOk = "Password reset request sent to Admin! Log in after Admin approves it.";
+      ui.customerAuthMode = "login";
+      render();
+      return false;
+    },
+
+    openChangePassword: function () {
+      var u = getUser();
+      if (!u) return;
+      openModal(
+        '<div class="row" style="margin-bottom:10px;"><h3 class="serif" style="font-size:22px;">Change Password</h3><button type="button" class="btn btn-secondary btn-sm" onclick="DF.closeModal()">Close</button></div>' +
+        '<form onsubmit="return DF.changeMyPassword(event)">' +
+          '<div class="field"><label>Current Password *</label><input id="cp-cur" class="input" type="password" required /></div>' +
+          '<div class="field"><label>New Password (8+ chars) *</label><input id="cp-new" class="input" type="password" minlength="8" required /></div>' +
+          '<div class="field"><label>Confirm New Password *</label><input id="cp-conf" class="input" type="password" minlength="8" required /></div>' +
+          '<button type="submit" class="btn btn-primary btn-block">Update Password</button>' +
+        '</form>'
+      );
+    },
+
+    changeMyPassword: function (e) {
+      e.preventDefault();
+      var u = getUser();
+      if (!u) return false;
+      var cur = document.getElementById("cp-cur").value;
+      var nw = document.getElementById("cp-new").value;
+      var cf = document.getElementById("cp-conf").value;
+      if (u.password_hash !== hashPw(cur)) { toast("Current password is incorrect.", true); return false; }
+      if (nw.length < 8) { toast("New password must be at least 8 characters.", true); return false; }
+      if (nw !== cf) { toast("Passwords do not match.", true); return false; }
+      u.password_hash = hashPw(nw);
+      saveDB(db);
+      closeModal();
+      toast("Password updated successfully!");
+      return false;
+    },
+
+    saveRecoveryPin: function (e) {
+      e.preventDefault();
+      var u = getUser();
+      if (!u || u.role !== "admin") return false;
+      var curPw = document.getElementById("pin-cur-pw").value;
+      var pin = document.getElementById("pin-new").value.trim();
+      if (u.password_hash !== hashPw(curPw)) { toast("Current Admin password is incorrect.", true); return false; }
+      if (!/^[0-9]{4,8}$/.test(pin)) { toast("Recovery PIN must be 4–8 digits.", true); return false; }
+      u.recovery_pin_hash = hashPw("PIN:" + pin);
+      saveDB(db);
+      toast("Recovery PIN saved securely!");
+      render();
+      return false;
+    },
+
     requestAccount: function (e) {
       e.preventDefault();
       var name = document.getElementById("rq-name").value.trim();
@@ -777,6 +933,7 @@
       db.users.unshift({
         id: uid("usr"), name: name, email: email, phone: phone, role: "customer",
         approval_status: "pending", is_active: false, password_hash: hashPw(pass),
+        recovery_pin_hash: "", pending_reset_hash: "", reset_requested_at: null,
         referral_code: genRefCode(db), custom_commission_type: "", custom_commission_value: null,
         cash_requested: false, created_at: new Date().toISOString()
       });
@@ -792,6 +949,8 @@
       setSession(null);
       ui.loginError = "";
       ui.loginOk = "";
+      ui.adminAuthMode = "login";
+      ui.customerAuthMode = "login";
       ui.checkoutDraft = { name: "", phone: "", email: "", note: "" };
       ui.couponCode = "";
       ui.referralInput = "";
@@ -1007,6 +1166,7 @@
         email: email, phone: document.getElementById("nu-phone").value.trim(),
         role: document.getElementById("nu-role").value, approval_status: "approved",
         is_active: true, password_hash: hashPw(document.getElementById("nu-pass").value),
+        recovery_pin_hash: "", pending_reset_hash: "", reset_requested_at: null,
         referral_code: code, custom_commission_type: ct,
         custom_commission_value: cv !== "" ? Number(cv) : null,
         cash_requested: false, created_at: new Date().toISOString()
@@ -1027,9 +1187,104 @@
       render();
     },
 
+    approvePasswordReset: function (userId) {
+      var u = db.users.find(function (x) { return x.id === userId && x.role === "customer"; });
+      if (!u || !u.pending_reset_hash) return;
+      u.password_hash = u.pending_reset_hash;
+      u.pending_reset_hash = "";
+      u.reset_requested_at = null;
+      saveDB(db);
+      toast("Password reset approved for " + u.name + "!");
+      render();
+    },
+
+    rejectPasswordReset: function (userId) {
+      var u = db.users.find(function (x) { return x.id === userId && x.role === "customer"; });
+      if (!u) return;
+      u.pending_reset_hash = "";
+      u.reset_requested_at = null;
+      saveDB(db);
+      toast("Password reset request rejected.");
+      render();
+    },
+
+    openAdminResetUserPw: function (userId) {
+      var u = db.users.find(function (x) { return x.id === userId; });
+      if (!u || u.role !== "customer") { toast("Only customer passwords can be reset here.", true); return; }
+      openModal(
+        '<div class="row" style="margin-bottom:10px;"><h3 class="serif" style="font-size:21px;">Reset Customer Password</h3><button type="button" class="btn btn-secondary btn-sm" onclick="DF.closeModal()">Close</button></div>' +
+        '<p class="muted" style="margin:0 0 10px;">Set a new password for <strong>' + esc(u.name) + '</strong> (' + esc(u.email) + '):</p>' +
+        '<form onsubmit="return DF.adminResetUserPw(event, \'' + esc(u.id) + '\')">' +
+          '<div class="field"><label>New Password (8+ chars) *</label><input id="arp-new" class="input" type="password" minlength="8" required /></div>' +
+          '<div class="field"><label>Confirm Password *</label><input id="arp-conf" class="input" type="password" minlength="8" required /></div>' +
+          '<button type="submit" class="btn btn-primary btn-block">Save New Password</button>' +
+        '</form>'
+      );
+    },
+
+    adminResetUserPw: function (e, userId) {
+      e.preventDefault();
+      var u = db.users.find(function (x) { return x.id === userId; });
+      if (!u || u.role !== "customer") { toast("Admin passwords cannot be reset from Users list.", true); return false; }
+      var nw = document.getElementById("arp-new").value;
+      var cf = document.getElementById("arp-conf").value;
+      if (nw.length < 8) { toast("Password must be at least 8 characters.", true); return false; }
+      if (nw !== cf) { toast("Passwords do not match.", true); return false; }
+      u.password_hash = hashPw(nw);
+      u.pending_reset_hash = "";
+      u.reset_requested_at = null;
+      saveDB(db);
+      closeModal();
+      toast("Password updated for " + u.name + "!");
+      render();
+      return false;
+    },
+
+    confirmDeleteUser: function (userId) {
+      var u = db.users.find(function (x) { return x.id === userId; });
+      if (!u) return;
+      if (u.role !== "customer") { toast("Admin accounts cannot be deleted.", true); return; }
+      var b = userBalances(u.id);
+      openModal(
+        '<h3 class="serif" style="font-size:22px;color:var(--danger);margin-bottom:8px;">Permanently Delete Customer?</h3>' +
+        '<p class="small" style="margin:0 0 10px;">You are about to permanently delete <strong>' + esc(u.name) + '</strong> (' + esc(u.email) + ').</p>' +
+        '<div class="card" style="background:var(--danger-bg);border-color:#E8BDB7;font-size:12px;color:var(--danger);margin-bottom:14px;">' +
+          '• This removes the customer account, login access, referral code &amp; commission records (Available: ' + inr(b.available) + ', Pending: ' + inr(b.pending) + ').<br/>' +
+          '• Past completed shop orders &amp; invoices remain saved for shop revenue records.<br/>' +
+          '• <strong>This cannot be undone.</strong>' +
+        '</div>' +
+        '<div class="row">' +
+          '<button type="button" class="btn btn-secondary" style="flex:1;" onclick="DF.closeModal()">Cancel</button>' +
+          '<button type="button" class="btn btn-danger" style="flex:1;" onclick="DF.deleteUser(\'' + esc(u.id) + '\')">Yes, Delete</button>' +
+        '</div>'
+      );
+    },
+
+    deleteUser: function (userId) {
+      var u = db.users.find(function (x) { return x.id === userId; });
+      if (!u) { closeModal(); return; }
+      // Strict security guard: Admin accounts can NEVER be permanently deleted
+      if (u.role !== "customer") {
+        closeModal();
+        toast("Admin accounts are protected and cannot be deleted.", true);
+        return;
+      }
+      db.users = db.users.filter(function (x) { return x.id !== userId; });
+      db.commissions = db.commissions.filter(function (c) { return c.referrer_user_id !== userId; });
+      db.orders.forEach(function (o) {
+        if (o.user_id === userId) o.user_id = null;
+        if (o.referrer_user_id === userId) o.referrer_user_id = null;
+      });
+      saveDB(db);
+      closeModal();
+      toast("Customer " + u.name + " permanently deleted.");
+      render();
+    },
+
     toggleUser: function (userId) {
       var u = db.users.find(function (x) { return x.id === userId; });
       if (!u) return;
+      if (u.email === "avilashku2234s@gmail.com") { toast("Root admin cannot be disabled.", true); return; }
       u.is_active = !u.is_active;
       saveDB(db);
       toast(u.is_active ? "Account activated." : "Account disabled.");
