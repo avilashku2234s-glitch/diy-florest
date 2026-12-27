@@ -116,7 +116,66 @@
 
   function saveDB(next) {
     db = next;
-    try { localStorage.setItem(DB_KEY, JSON.stringify(db)); } catch (e) {}
+    try {
+      localStorage.setItem(DB_KEY, JSON.stringify(db));
+      return true;
+    } catch (e) {
+      toast("Storage full! Please remove an old custom photo or use a built-in photo.", true);
+      return false;
+    }
+  }
+
+  var PRESET_IMAGES = [
+    { path: "images/bouquet-rose-tulip.jpg", label: "Rose & Tulip Bouquet" },
+    { path: "images/bouquet-terracotta-peony.jpg", label: "Terracotta Peony" },
+    { path: "images/bouquet-lavender-sage.jpg", label: "Lavender & Sage Wrap" },
+    { path: "images/hero-bouquet.jpg", label: "Garden Meadow Bouquet" },
+    { path: "images/bouquet-mini-daisy.jpg", label: "Mini Daisy Bundle" },
+    { path: "images/artisan-process.jpg", label: "Single Rose Stem" },
+    { path: "images/gift-potted-sunflower.jpg", label: "Potted Sunflower" },
+    { path: "images/gift-lily-frame.jpg", label: "Lily Shadow-Box Frame" },
+    { path: "images/decor-terracotta-vase.jpg", label: "Terracotta Vase Poppy" },
+    { path: "images/decor-wreath-botanical.jpg", label: "Sage Brass Wreath" },
+    { path: "images/accessories-charms.jpg", label: "Claw Clips & Charms" },
+    { path: "images/custom-gift-box.jpg", label: "Keepsake Gift Box" }
+  ];
+
+  function compressImageFile(file, onDone) {
+    if (!file || !String(file.type || "").startsWith("image/")) {
+      toast("Please select a valid image file.", true);
+      return;
+    }
+    var reader = new FileReader();
+    reader.onload = function (ev) {
+      var dataUrl = ev.target && ev.target.result;
+      if (!dataUrl) { toast("Could not read image.", true); return; }
+      var img = new Image();
+      img.onload = function () {
+        try {
+          var maxDim = 640;
+          var w = img.width, h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w >= h) { h = Math.round(h * maxDim / w); w = maxDim; }
+            else { w = Math.round(w * maxDim / h); h = maxDim; }
+          }
+          var canvas = document.createElement("canvas");
+          canvas.width = Math.max(1, w);
+          canvas.height = Math.max(1, h);
+          var cctx = canvas.getContext("2d");
+          cctx.fillStyle = "#FAF7F0";
+          cctx.fillRect(0, 0, canvas.width, canvas.height);
+          cctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          var compressed = canvas.toDataURL("image/jpeg", 0.72);
+          onDone(compressed);
+        } catch (err) {
+          toast("Could not compress photo on this device.", true);
+        }
+      };
+      img.onerror = function () { toast("Invalid image format.", true); };
+      img.src = dataUrl;
+    };
+    reader.onerror = function () { toast("Failed to load image file.", true); };
+    reader.readAsDataURL(file);
   }
 
   var db = loadDB();
@@ -139,6 +198,11 @@
     referralInput: "",
     useWallet: false,
     checkoutDraft: { name: "", phone: "", email: "", note: "" },
+    newProdImage: "",
+    newProdPreset: "images/bouquet-rose-tulip.jpg",
+    newProdDraft: { name: "", price: "", sku: "", cat: "", desc: "", stock: "10", mto: true, lead: "3" },
+    editProdImage: "",
+    editProdPreset: "",
     lastOrderId: null,
     modalHtml: null
   };
@@ -721,20 +785,78 @@
       '<button type="button" class="btn btn-secondary btn-block" style="margin-top:10px;" onclick="DF.setTab(\'products\')">Manage Product Catalog →</button>';
   }
 
+  function presetOptionsHtml(selectedPath) {
+    return PRESET_IMAGES.map(function (im) {
+      return '<option value="' + esc(im.path) + '" ' + (im.path === selectedPath ? "selected" : "") + '>' + esc(im.label) + '</option>';
+    }).join("");
+  }
+
   function renderAdmProducts() {
-    return '<form onsubmit="return DF.addProduct(event)" class="card">' +
-        '<h3 class="serif" style="font-size:21px;margin-bottom:8px;">+ Add New Handmade Product</h3>' +
-        '<div class="field"><input id="np-name" class="input" required placeholder="Product Name *" /></div>' +
-        '<div class="row" style="margin-bottom:10px;">' +
-          '<input id="np-price" class="input" type="number" required placeholder="Price ₹ *" />' +
-          '<input id="np-sku" class="input" required placeholder="SKU *" />' +
+    var d = ui.newProdDraft;
+    var previewSrc = ui.newProdImage || ui.newProdPreset || "images/bouquet-rose-tulip.jpg";
+    var selectedCat = d.cat || (db.categories[0] ? db.categories[0].id : "");
+
+    return '<div class="card">' +
+        '<h3 class="serif" style="font-size:21px;margin-bottom:8px;">Manage Categories (' + db.categories.length + ')</h3>' +
+        '<form onsubmit="return DF.addCategory(event)" class="row" style="margin-bottom:10px;">' +
+          '<input id="nc-name" class="input" required placeholder="New category (e.g. Wedding Hampers)" />' +
+          '<button type="submit" class="btn btn-primary btn-sm" style="white-space:nowrap;">+ Add</button>' +
+        '</form>' +
+        '<div class="row-wrap" style="gap:6px;">' +
+          db.categories.map(function (c) {
+            var count = db.products.filter(function (p) { return p.cat === c.id; }).length;
+            return '<div style="display:inline-flex;align-items:center;gap:6px;background:var(--cream);border:1px solid var(--line);border-radius:999px;padding:5px 10px;font-size:12px;">' +
+              '<span><strong>' + esc(c.name) + '</strong> <span class="muted">(' + count + ')</span></span>' +
+              '<button type="button" aria-label="Delete ' + esc(c.name) + '" style="border:0;background:none;color:var(--danger);font-weight:700;font-size:14px;padding:0 2px;cursor:pointer;" onclick="DF.deleteCategory(\'' + esc(c.id) + '\')">×</button>' +
+            '</div>';
+          }).join("") +
         '</div>' +
-        '<div class="field"><select id="np-cat" class="input">' + db.categories.map(function (c) { return '<option value="' + esc(c.id) + '">' + esc(c.name) + '</option>'; }).join("") + '</select></div>' +
-        '<div class="field"><input id="np-desc" class="input" placeholder="Short description" /></div>' +
-        '<button type="submit" class="btn btn-primary btn-block">Add Product</button>' +
+      '</div>' +
+      '<form onsubmit="return DF.addProduct(event)" class="card">' +
+        '<h3 class="serif" style="font-size:21px;margin-bottom:10px;">+ Add New Handmade Product</h3>' +
+        '<div class="row" style="align-items:flex-start;margin-bottom:10px;gap:12px;">' +
+          '<img id="np-img-preview" src="' + esc(previewSrc) + '" alt="Product preview" style="width:74px;height:90px;border-radius:12px;object-fit:cover;border:1px solid var(--line);flex-shrink:0;" />' +
+          '<div style="flex:1;min-width:0;">' +
+            '<label class="btn btn-secondary btn-sm btn-block" style="cursor:pointer;margin-bottom:6px;display:flex;justify-content:center;">📷 Upload Photo from Phone' +
+              '<input id="np-img-file" type="file" accept="image/*" style="display:none;" onchange="DF.handleProductImage(this, \'new\')" />' +
+            '</label>' +
+            (ui.newProdImage
+              ? '<button type="button" class="btn btn-danger btn-sm btn-block" style="margin-bottom:6px;" onclick="DF.clearProductImage(\'new\')">Remove Uploaded Photo</button>'
+              : '<select id="np-img-preset" class="input" style="font-size:12px;padding:7px 9px;" onchange="DF.setProdPreset(\'new\', this.value)">' + presetOptionsHtml(ui.newProdPreset) + '</select>') +
+            '<div class="muted" style="font-size:10px;margin-top:4px;">' + (ui.newProdImage ? "Custom phone photo ready (auto-compressed ✓)" : "Upload your own photo or pick a studio preset") + '</div>' +
+          '</div>' +
+        '</div>' +
+        '<div class="field"><label>Product Name *</label><input id="np-name" class="input" required placeholder="e.g. Velvet Sunflower Bouquet" value="' + esc(d.name) + '" oninput="DF.syncProdDraft()" /></div>' +
+        '<div class="row" style="margin-bottom:10px;">' +
+          '<div style="flex:1;"><label style="display:block;font-size:11px;font-weight:600;color:var(--muted);margin-bottom:4px;">Price ₹ *</label><input id="np-price" class="input" type="number" min="1" required placeholder="799" value="' + esc(d.price) + '" oninput="DF.syncProdDraft()" /></div>' +
+          '<div style="flex:1;"><label style="display:block;font-size:11px;font-weight:600;color:var(--muted);margin-bottom:4px;">SKU *</label><input id="np-sku" class="input" required placeholder="DF-NEW-001" value="' + esc(d.sku) + '" oninput="DF.syncProdDraft()" /></div>' +
+        '</div>' +
+        '<div class="row" style="margin-bottom:10px;">' +
+          '<div style="flex:1.4;"><label style="display:block;font-size:11px;font-weight:600;color:var(--muted);margin-bottom:4px;">Category *</label><select id="np-cat" class="input" onchange="DF.syncProdDraft()">' + db.categories.map(function (c) { return '<option value="' + esc(c.id) + '" ' + (c.id === selectedCat ? "selected" : "") + '>' + esc(c.name) + '</option>'; }).join("") + '</select></div>' +
+          '<div style="flex:0.6;"><label style="display:block;font-size:11px;font-weight:600;color:var(--muted);margin-bottom:4px;">Stock</label><input id="np-stock" class="input" type="number" min="0" value="' + esc(d.stock) + '" oninput="DF.syncProdDraft()" /></div>' +
+        '</div>' +
+        '<div class="field"><label>Short Description</label><input id="np-desc" class="input" placeholder="Handmade pipe cleaner creation details..." value="' + esc(d.desc) + '" oninput="DF.syncProdDraft()" /></div>' +
+        '<label class="row" style="justify-content:flex-start;gap:8px;margin-bottom:10px;font-size:12px;cursor:pointer;">' +
+          '<input id="np-mto" type="checkbox" ' + (d.mto ? "checked" : "") + ' onchange="DF.syncProdDraft()" style="width:16px;height:16px;accent-color:var(--forest);" />' +
+          '<span>Made to Order</span>' +
+          '<input id="np-lead" class="input" type="number" min="1" value="' + esc(d.lead) + '" oninput="DF.syncProdDraft()" style="max-width:64px;padding:4px 8px;margin-left:auto;" /> <span class="muted" style="font-size:11px;">days</span>' +
+        '</label>' +
+        '<button type="submit" class="btn btn-primary btn-block">Add Product to Catalog</button>' +
       '</form>' +
+      '<h3 class="serif" style="font-size:21px;margin:14px 0 8px;">All Products (' + db.products.length + ')</h3>' +
       db.products.map(function (p) {
-        return '<div class="card row"><img src="' + esc(p.image) + '" style="width:48px;height:60px;border-radius:8px;object-fit:cover;" /><div style="flex:1;"><strong class="serif" style="font-size:16px;">' + esc(p.name) + '</strong><div class="muted">' + inr(p.price) + ' · ' + esc(p.sku) + '</div></div><button type="button" class="btn btn-danger btn-sm" onclick="DF.deleteProduct(\'' + esc(p.id) + '\')">Del</button></div>';
+        return '<div class="card row">' +
+          '<img src="' + esc(p.image) + '" style="width:52px;height:66px;border-radius:10px;object-fit:cover;flex-shrink:0;" />' +
+          '<div style="flex:1;min-width:0;">' +
+            '<strong class="serif" style="font-size:16px;display:block;">' + esc(p.name) + '</strong>' +
+            '<div class="muted">' + inr(p.price) + ' · ' + esc(p.sku) + ' · ' + esc(catName(p.cat)) + '</div>' +
+            '<div class="muted" style="font-size:10px;">Stock: ' + esc(p.stock) + (p.mto ? ' · Made to Order (' + p.lead + 'd)' : ' · Ready') + '</div>' +
+          '</div>' +
+          '<div style="display:flex;flex-direction:column;gap:5px;flex-shrink:0;">' +
+            '<button type="button" class="btn btn-secondary btn-sm" style="min-height:28px;padding:4px 10px;font-size:11px;" onclick="DF.openEditProduct(\'' + esc(p.id) + '\')">Edit</button>' +
+            '<button type="button" class="btn btn-danger btn-sm" style="min-height:28px;padding:4px 10px;font-size:11px;" onclick="DF.deleteProduct(\'' + esc(p.id) + '\')">Del</button>' +
+          '</div>' +
+        '</div>';
       }).join("");
   }
 
@@ -1332,26 +1454,228 @@
       render();
     },
 
+    addCategory: function (e) {
+      e.preventDefault();
+      var el = document.getElementById("nc-name");
+      var name = el ? el.value.trim() : "";
+      if (!name) return false;
+      if (db.categories.some(function (c) { return c.name.toLowerCase() === name.toLowerCase(); })) {
+        toast("Category already exists.", true);
+        return false;
+      }
+      var id = uid("cat");
+      db.categories.push({ id: id, name: name });
+      ui.newProdDraft.cat = id;
+      saveDB(db);
+      toast('Category "' + name + '" added!');
+      render();
+      return false;
+    },
+
+    deleteCategory: function (catId) {
+      var c = db.categories.find(function (x) { return x.id === catId; });
+      if (!c) return;
+      if (db.categories.length <= 1) {
+        toast("At least one category is required.", true);
+        return;
+      }
+      var count = db.products.filter(function (p) { return p.cat === catId; }).length;
+      if (count > 0) {
+        toast('Cannot delete "' + c.name + '" — move or delete ' + count + " product(s) first.", true);
+        return;
+      }
+      db.categories = db.categories.filter(function (x) { return x.id !== catId; });
+      if (ui.newProdDraft.cat === catId) ui.newProdDraft.cat = db.categories[0].id;
+      if (ui.catFilter === catId) ui.catFilter = "all";
+      saveDB(db);
+      toast('Category "' + c.name + '" removed.');
+      render();
+    },
+
+    syncProdDraft: function () {
+      var n = document.getElementById("np-name");
+      var pr = document.getElementById("np-price");
+      var sk = document.getElementById("np-sku");
+      var ct = document.getElementById("np-cat");
+      var st = document.getElementById("np-stock");
+      var ds = document.getElementById("np-desc");
+      var mto = document.getElementById("np-mto");
+      var ld = document.getElementById("np-lead");
+      if (n) ui.newProdDraft.name = n.value;
+      if (pr) ui.newProdDraft.price = pr.value;
+      if (sk) ui.newProdDraft.sku = sk.value;
+      if (ct) ui.newProdDraft.cat = ct.value;
+      if (st) ui.newProdDraft.stock = st.value;
+      if (ds) ui.newProdDraft.desc = ds.value;
+      if (mto) ui.newProdDraft.mto = mto.checked;
+      if (ld) ui.newProdDraft.lead = ld.value;
+    },
+
+    handleProductImage: function (inputEl, mode) {
+      var file = inputEl && inputEl.files && inputEl.files[0];
+      if (!file) return;
+      if (mode === "new") this.syncProdDraft();
+      compressImageFile(file, function (dataUrl) {
+        if (mode === "edit") {
+          ui.editProdImage = dataUrl;
+          var ep = document.getElementById("ep-img-preview");
+          if (ep) ep.src = dataUrl;
+          var clr = document.getElementById("ep-img-clear");
+          if (clr) clr.style.display = "flex";
+          var pre = document.getElementById("ep-img-preset");
+          if (pre) pre.style.display = "none";
+          var hint = document.getElementById("ep-img-hint");
+          if (hint) hint.textContent = "Custom phone photo ready (auto-compressed ✓)";
+        } else {
+          ui.newProdImage = dataUrl;
+          render();
+        }
+        toast("Photo ready!");
+      });
+    },
+
+    setProdPreset: function (mode, path) {
+      if (mode === "edit") {
+        ui.editProdPreset = path;
+        ui.editProdImage = "";
+        var ep = document.getElementById("ep-img-preview");
+        if (ep) ep.src = path;
+      } else {
+        this.syncProdDraft();
+        ui.newProdPreset = path;
+        ui.newProdImage = "";
+        var np = document.getElementById("np-img-preview");
+        if (np) np.src = path;
+      }
+    },
+
+    clearProductImage: function (mode) {
+      if (mode === "edit") {
+        ui.editProdImage = "";
+        var fallback = ui.editProdPreset || "images/bouquet-rose-tulip.jpg";
+        var ep = document.getElementById("ep-img-preview");
+        if (ep) ep.src = fallback;
+        var clr = document.getElementById("ep-img-clear");
+        if (clr) clr.style.display = "none";
+        var pre = document.getElementById("ep-img-preset");
+        if (pre) pre.style.display = "block";
+        var hint = document.getElementById("ep-img-hint");
+        if (hint) hint.textContent = "Upload your own photo or pick a studio preset";
+      } else {
+        this.syncProdDraft();
+        ui.newProdImage = "";
+        render();
+      }
+    },
+
     addProduct: function (e) {
       e.preventDefault();
-      db.products.unshift({
+      var name = document.getElementById("np-name").value.trim();
+      var price = Number(document.getElementById("np-price").value);
+      var sku = document.getElementById("np-sku").value.trim().toUpperCase();
+      var cat = document.getElementById("np-cat").value;
+      var stock = Math.max(0, Number(document.getElementById("np-stock").value || 0));
+      var desc = document.getElementById("np-desc").value.trim() || "Handmade pipe cleaner creation.";
+      var mto = !!document.getElementById("np-mto").checked;
+      var lead = Math.max(1, Number(document.getElementById("np-lead").value || 3));
+      if (!name || price <= 0 || !sku) {
+        toast("Please fill Product Name, valid Price, and SKU.", true);
+        return false;
+      }
+      var newProd = {
         id: uid("prod"),
-        name: document.getElementById("np-name").value.trim(),
-        price: Number(document.getElementById("np-price").value),
-        sku: document.getElementById("np-sku").value.trim().toUpperCase(),
-        cat: document.getElementById("np-cat").value,
-        desc: document.getElementById("np-desc").value.trim() || "Handmade pipe cleaner creation.",
-        image: "images/bouquet-rose-tulip.jpg",
-        stock: 10, mto: true, lead: 3
-      });
-      saveDB(db);
+        name: name,
+        price: price,
+        sku: sku,
+        cat: cat,
+        desc: desc,
+        image: ui.newProdImage || ui.newProdPreset || "images/bouquet-rose-tulip.jpg",
+        stock: stock,
+        mto: mto,
+        lead: lead
+      };
+      db.products.unshift(newProd);
+      if (!saveDB(db)) {
+        db.products.shift();
+        return false;
+      }
+      ui.newProdImage = "";
+      ui.newProdPreset = "images/bouquet-rose-tulip.jpg";
+      ui.newProdDraft = { name: "", price: "", sku: "", cat: cat, desc: "", stock: "10", mto: true, lead: "3" };
       toast("Product added!");
+      render();
+      return false;
+    },
+
+    openEditProduct: function (id) {
+      var p = db.products.find(function (x) { return x.id === id; });
+      if (!p) return;
+      var isCustom = String(p.image || "").indexOf("data:image/") === 0;
+      ui.editProdImage = isCustom ? p.image : "";
+      ui.editProdPreset = isCustom ? "images/bouquet-rose-tulip.jpg" : (p.image || "images/bouquet-rose-tulip.jpg");
+      openModal(
+        '<div class="row" style="margin-bottom:10px;"><h3 class="serif" style="font-size:21px;">Edit Product</h3><button type="button" class="btn btn-secondary btn-sm" onclick="DF.closeModal()">Close</button></div>' +
+        '<form onsubmit="return DF.saveEditProduct(event, \'' + esc(p.id) + '\')">' +
+          '<div class="row" style="align-items:flex-start;margin-bottom:10px;gap:12px;">' +
+            '<img id="ep-img-preview" src="' + esc(p.image) + '" style="width:74px;height:90px;border-radius:12px;object-fit:cover;border:1px solid var(--line);flex-shrink:0;" />' +
+            '<div style="flex:1;min-width:0;">' +
+              '<label class="btn btn-secondary btn-sm btn-block" style="cursor:pointer;margin-bottom:6px;display:flex;justify-content:center;">📷 Change Photo' +
+                '<input type="file" accept="image/*" style="display:none;" onchange="DF.handleProductImage(this, \'edit\')" />' +
+              '</label>' +
+              '<button id="ep-img-clear" type="button" class="btn btn-danger btn-sm btn-block" style="margin-bottom:6px;display:' + (isCustom ? "flex" : "none") + ';justify-content:center;" onclick="DF.clearProductImage(\'edit\')">Use Preset Instead</button>' +
+              '<select id="ep-img-preset" class="input" style="font-size:12px;padding:7px 9px;display:' + (isCustom ? "none" : "block") + ';" onchange="DF.setProdPreset(\'edit\', this.value)">' + presetOptionsHtml(ui.editProdPreset) + '</select>' +
+              '<div id="ep-img-hint" class="muted" style="font-size:10px;margin-top:4px;">' + (isCustom ? "Custom phone photo ready ✓" : "Upload your own photo or pick a studio preset") + '</div>' +
+            '</div>' +
+          '</div>' +
+          '<div class="field"><label>Product Name *</label><input id="ep-name" class="input" required value="' + esc(p.name) + '" /></div>' +
+          '<div class="row" style="margin-bottom:10px;">' +
+            '<div style="flex:1;"><label style="display:block;font-size:11px;font-weight:600;color:var(--muted);margin-bottom:4px;">Price ₹ *</label><input id="ep-price" class="input" type="number" min="1" required value="' + esc(p.price) + '" /></div>' +
+            '<div style="flex:1;"><label style="display:block;font-size:11px;font-weight:600;color:var(--muted);margin-bottom:4px;">SKU *</label><input id="ep-sku" class="input" required value="' + esc(p.sku) + '" /></div>' +
+          '</div>' +
+          '<div class="row" style="margin-bottom:10px;">' +
+            '<div style="flex:1.4;"><label style="display:block;font-size:11px;font-weight:600;color:var(--muted);margin-bottom:4px;">Category *</label><select id="ep-cat" class="input">' + db.categories.map(function (c) { return '<option value="' + esc(c.id) + '" ' + (c.id === p.cat ? "selected" : "") + '>' + esc(c.name) + '</option>'; }).join("") + '</select></div>' +
+            '<div style="flex:0.6;"><label style="display:block;font-size:11px;font-weight:600;color:var(--muted);margin-bottom:4px;">Stock</label><input id="ep-stock" class="input" type="number" min="0" value="' + esc(p.stock) + '" /></div>' +
+          '</div>' +
+          '<div class="field"><label>Description</label><input id="ep-desc" class="input" value="' + esc(p.desc) + '" /></div>' +
+          '<label class="row" style="justify-content:flex-start;gap:8px;margin-bottom:12px;font-size:12px;cursor:pointer;">' +
+            '<input id="ep-mto" type="checkbox" ' + (p.mto ? "checked" : "") + ' style="width:16px;height:16px;accent-color:var(--forest);" />' +
+            '<span>Made to Order</span>' +
+            '<input id="ep-lead" class="input" type="number" min="1" value="' + esc(p.lead || 3) + '" style="max-width:64px;padding:4px 8px;margin-left:auto;" /> <span class="muted" style="font-size:11px;">days</span>' +
+          '</label>' +
+          '<button type="submit" class="btn btn-primary btn-block">Save Changes</button>' +
+        '</form>'
+      );
+    },
+
+    saveEditProduct: function (e, id) {
+      e.preventDefault();
+      var p = db.products.find(function (x) { return x.id === id; });
+      if (!p) { closeModal(); return false; }
+      var prev = JSON.parse(JSON.stringify(p));
+      p.name = document.getElementById("ep-name").value.trim();
+      p.price = Number(document.getElementById("ep-price").value);
+      p.sku = document.getElementById("ep-sku").value.trim().toUpperCase();
+      p.cat = document.getElementById("ep-cat").value;
+      p.stock = Math.max(0, Number(document.getElementById("ep-stock").value || 0));
+      p.desc = document.getElementById("ep-desc").value.trim() || "Handmade pipe cleaner creation.";
+      p.mto = !!document.getElementById("ep-mto").checked;
+      p.lead = Math.max(1, Number(document.getElementById("ep-lead").value || 3));
+      p.image = ui.editProdImage || ui.editProdPreset || p.image;
+      if (!saveDB(db)) {
+        Object.keys(prev).forEach(function (k) { p[k] = prev[k]; });
+        return false;
+      }
+      ui.editProdImage = "";
+      ui.editProdPreset = "";
+      closeModal();
+      toast("Product updated!");
       render();
       return false;
     },
 
     deleteProduct: function (id) {
       db.products = db.products.filter(function (p) { return p.id !== id; });
+      db.cart = db.cart.filter(function (ci) { return ci.productId !== id; });
       saveDB(db);
       toast("Product removed.");
       render();
