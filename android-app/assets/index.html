@@ -1,0 +1,271 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover" />
+  <title>DIY Florest</title>
+  <style>
+    :root {
+      --ivory: #FAF7F0;
+      --cream: #F3EDE3;
+      --forest: #344E41;
+      --sage: #A3B18A;
+      --rose: #D8A7A7;
+      --terracotta: #C77D60;
+      --ink: #252525;
+      --muted: #5F5A52;
+      --line: #E5DDD0;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--ivory);
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+    }
+    .hero {
+      position: relative;
+      height: 230px;
+      overflow: hidden;
+      background: var(--forest);
+    }
+    .hero img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      opacity: 0.78;
+    }
+    .hero-overlay {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(to top, rgba(52,78,65,0.92), rgba(52,78,65,0.22));
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      padding: 20px;
+      color: var(--ivory);
+    }
+    .brand {
+      font-family: Georgia, serif;
+      font-size: 30px;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      margin: 0;
+    }
+    .tagline {
+      font-size: 12px;
+      opacity: 0.9;
+      margin: 4px 0 0;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .wrap {
+      padding: 18px 16px 36px;
+      max-width: 560px;
+      margin: 0 auto;
+    }
+    .card {
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 20px;
+      padding: 18px;
+      margin-bottom: 16px;
+      box-shadow: 0 8px 24px -16px rgba(37,37,37,0.18);
+    }
+    h2 {
+      font-family: Georgia, serif;
+      font-size: 22px;
+      margin: 0 0 6px;
+      color: var(--ink);
+    }
+    p.sub {
+      font-size: 13px;
+      line-height: 1.5;
+      color: var(--muted);
+      margin: 0 0 14px;
+    }
+    label {
+      display: block;
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--muted);
+      margin-bottom: 6px;
+      font-weight: 600;
+    }
+    input[type="url"] {
+      width: 100%;
+      padding: 12px 14px;
+      border-radius: 12px;
+      border: 1px solid #D4CBB9;
+      background: var(--ivory);
+      font-size: 14px;
+      color: var(--ink);
+      margin-bottom: 12px;
+    }
+    .btn {
+      width: 100%;
+      padding: 13px 16px;
+      border: 0;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+      display: block;
+      text-align: center;
+      text-decoration: none;
+    }
+    .btn-primary {
+      background: var(--forest);
+      color: var(--ivory);
+      margin-bottom: 9px;
+    }
+    .btn-outline {
+      background: var(--cream);
+      color: var(--forest);
+      border: 1px solid #CBD5C8;
+    }
+    .alert {
+      background: #FDF3F1;
+      border: 1px solid #E8BDB7;
+      color: #8F2D22;
+      font-size: 12px;
+      padding: 10px 12px;
+      border-radius: 12px;
+      margin-bottom: 12px;
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 12px;
+      margin-top: 10px;
+    }
+    .prod {
+      background: #fff;
+      border: 1px solid var(--line);
+      border-radius: 14px;
+      overflow: hidden;
+    }
+    .prod img {
+      width: 100%;
+      aspect-ratio: 3/4;
+      object-fit: cover;
+      display: block;
+    }
+    .prod-body {
+      padding: 9px 10px 11px;
+    }
+    .prod-name {
+      font-family: Georgia, serif;
+      font-size: 14px;
+      color: var(--ink);
+      margin: 0 0 3px;
+      line-height: 1.25;
+    }
+    .prod-price {
+      font-size: 12px;
+      font-weight: 700;
+      color: var(--forest);
+      margin: 0;
+    }
+    .note {
+      font-size: 11px;
+      color: var(--muted);
+      line-height: 1.5;
+      margin: 10px 0 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="hero">
+    <img src="hero.jpg" alt="DIY Florest Handmade Bouquet" />
+    <div class="hero-overlay">
+      <h1 class="brand">DIY Florest</h1>
+      <p class="tagline">Handmade with Love, Made to Last</p>
+    </div>
+  </div>
+
+  <main class="wrap">
+    <div id="err-box" class="alert" style="display:none;">
+      Could not reach the saved website URL. Please check your internet connection or update your hosted DIY Florest URL below.
+    </div>
+
+    <section class="card">
+      <h2>Connect Live Website &amp; Admin</h2>
+      <p class="sub">
+        Enter your deployed DIY Florest HTTPS link (Vercel / Render / Railway / Cloud Run) to open the full live shop, pickup order queue, invoices, referral wallet, and Admin Panel.
+      </p>
+      <label for="server-url">Live DIY Florest URL</label>
+      <input id="server-url" type="url" placeholder="https://your-diy-florest.vercel.app" autocomplete="url" />
+      <button type="button" class="btn btn-primary" onclick="openStore('/')">Save &amp; Open Storefront</button>
+      <button type="button" class="btn btn-outline" onclick="openStore('/admin')">Open Admin Panel (/admin)</button>
+      <p class="note">
+        Admin login email registered on your backend: <strong>avilashku2234s@gmail.com</strong>. Your password is never stored inside this APK for security.
+      </p>
+    </section>
+
+    <section class="card">
+      <h2>Offline Studio Preview</h2>
+      <p class="sub">Browse featured handmade pipe cleaner creations while offline. Reserve &amp; pick up directly from the DIY Florest shop counter.</p>
+      <div class="grid">
+        <div class="prod">
+          <img src="bouquet1.jpg" alt="Dusty Rose &amp; Ivory Tulip Bouquet" />
+          <div class="prod-body">
+            <p class="prod-name">Dusty Rose &amp; Ivory Tulip Bouquet</p>
+            <p class="prod-price">₹1,299 · Made to Order</p>
+          </div>
+        </div>
+        <div class="prod">
+          <img src="bouquet2.jpg" alt="Terracotta Peony Bouquet" />
+          <div class="prod-body">
+            <p class="prod-name">Terracotta Peony Bouquet</p>
+            <p class="prod-price">₹1,499 · Made to Order</p>
+          </div>
+        </div>
+        <div class="prod">
+          <img src="mini1.jpg" alt="Chamomile Daisy Mini Bouquet" />
+          <div class="prod-body">
+            <p class="prod-name">Chamomile Daisy Mini</p>
+            <p class="prod-price">₹499 · Ready to Pickup</p>
+          </div>
+        </div>
+        <div class="prod">
+          <img src="gift1.jpg" alt="Potted Sunflower Gift" />
+          <div class="prod-body">
+            <p class="prod-name">Sunny Potted Sunflower</p>
+            <p class="prod-price">₹899 · Ready to Pickup</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    (function () {
+      var params = new URLSearchParams(window.location.search);
+      if (params.get("error") === "1") {
+        document.getElementById("err-box").style.display = "block";
+      }
+      if (window.AndroidBridge && window.AndroidBridge.getServerUrl) {
+        var existing = window.AndroidBridge.getServerUrl();
+        if (existing) document.getElementById("server-url").value = existing;
+      }
+    })();
+
+    function openStore(path) {
+      var raw = document.getElementById("server-url").value.trim();
+      if (!raw) {
+        alert("Please enter your hosted DIY Florest URL first (example: https://your-site.vercel.app).");
+        return;
+      }
+      if (window.AndroidBridge && window.AndroidBridge.saveServerUrl) {
+        var ok = window.AndroidBridge.saveServerUrl(raw);
+        if (ok) window.AndroidBridge.openPath(path);
+      } else {
+        window.location.href = raw.replace(/\/+$/, "") + path;
+      }
+    }
+  </script>
+</body>
+</html>

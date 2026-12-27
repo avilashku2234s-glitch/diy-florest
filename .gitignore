@@ -47,3 +47,9 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# android build artifacts & keystores
+*.apk
+*.jks
+*.keystore
+/android-app/build/
